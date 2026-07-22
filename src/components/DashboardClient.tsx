@@ -29,6 +29,24 @@ export default function DashboardClient({ user }: { user: any }) {
       })
   }
 
+  const [teamStatus, setTeamStatus] = useState<any[]>([])
+  const [isTeamLoading, setIsTeamLoading] = useState(false)
+
+  const fetchTeamStatus = async () => {
+    setIsTeamLoading(true)
+    try {
+      const res = await fetch('/api/admin/status')
+      const data = await res.json()
+      if (data.users) {
+        setTeamStatus(data.users)
+      }
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setIsTeamLoading(false)
+    }
+  }
+
   useEffect(() => {
     fetch('/api/checks')
       .then(res => res.json())
@@ -36,8 +54,10 @@ export default function DashboardClient({ user }: { user: any }) {
         if (data.status) setStatus(data.status)
       })
     fetchExceptions()
+    fetchTeamStatus()
   }, [])
 
+  // (기존 handleCheck, handleCancelCheck 등 유지...)
   const handleCheck = async () => {
     setStatus('loading')
     try {
@@ -46,6 +66,7 @@ export default function DashboardClient({ user }: { user: any }) {
       if (data.success) {
         setStatus('completed')
         toast.success("오늘의 보안점검이 완료되었습니다! 👏")
+        fetchTeamStatus()
       } else {
         toast.error("점검 완료 처리에 실패했습니다: " + data.error)
         setStatus('pending')
@@ -65,6 +86,7 @@ export default function DashboardClient({ user }: { user: any }) {
       if (data.success) {
         setStatus('pending')
         toast.info("점검 완료가 취소되었습니다.")
+        fetchTeamStatus()
       } else {
         toast.error("취소에 실패했습니다: " + data.error)
         setStatus('completed')
@@ -98,6 +120,7 @@ export default function DashboardClient({ user }: { user: any }) {
         setIsPopoverOpen(false)
         setReason("")
         fetchExceptions()
+        fetchTeamStatus()
       } else {
         toast.error("등록 실패: " + data.error)
       }
@@ -147,6 +170,7 @@ export default function DashboardClient({ user }: { user: any }) {
         setSelectedException(null)
         setDate(undefined)
         fetchExceptions()
+        fetchTeamStatus()
       } else {
         toast.error("삭제 실패: " + data.error)
       }
@@ -155,8 +179,31 @@ export default function DashboardClient({ user }: { user: any }) {
     }
   }
 
+  const handleProxyCheck = async (targetUserId: string, targetName: string) => {
+    if (!confirm(`${targetName}님의 보안점검을 대신 완료 처리하시겠습니까? (당사자에게 대리 점검 알림톡이 전송됩니다)`)) return;
+    
+    try {
+      const res = await fetch('/api/checks/proxy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId })
+      })
+      const data = await res.json()
+      if (data.success) {
+        toast.success(`${targetName}님의 점검을 대신 완료했습니다.`)
+        fetchTeamStatus()
+      } else {
+        toast.error("대리 점검 실패: " + data.error)
+      }
+    } catch (e) {
+      toast.error("오류가 발생했습니다.")
+    }
+  }
+
+  const pendingUsers = teamStatus.filter(u => u.status === 'pending' && u.isActive && u.id !== user.id)
+
   return (
-    <div className="w-full max-w-md mx-auto flex flex-col h-full animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div className="w-full max-w-md mx-auto flex flex-col h-full animate-in fade-in slide-in-from-bottom-4 duration-700 pb-10">
       <div className="flex justify-between items-center mb-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
@@ -211,63 +258,96 @@ export default function DashboardClient({ user }: { user: any }) {
         </CardContent>
       </Card>
 
-      <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-        <PopoverTrigger className="w-full text-left p-0 border-0 bg-transparent focus:outline-none cursor-pointer">
-          <Card className="border-0 shadow-md shadow-gray-200/50 rounded-2xl bg-white/80 backdrop-blur-md hover:bg-white transition-colors cursor-pointer group">
-            <CardContent className="p-5 flex justify-between items-center">
-              <div className="flex flex-col">
-                <span className="text-base font-bold text-gray-800">부재 일정 등록</span>
-                <span className="text-sm text-gray-500 mt-0.5">휴가, 출장 등 미점검 사유</span>
+      <div className="flex flex-col gap-4">
+        <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+          <PopoverTrigger className="w-full text-left p-0 border-0 bg-transparent focus:outline-none cursor-pointer">
+            <Card className="border-0 shadow-md shadow-gray-200/50 rounded-2xl bg-white/80 backdrop-blur-md hover:bg-white transition-colors cursor-pointer group">
+              <CardContent className="p-5 flex justify-between items-center">
+                <div className="flex flex-col">
+                  <span className="text-base font-bold text-gray-800">부재 일정 등록</span>
+                  <span className="text-sm text-gray-500 mt-0.5">휴가, 출장 등 미점검 사유</span>
+                </div>
+                <div className="bg-gray-100 text-gray-600 group-hover:bg-yellow-100 group-hover:text-yellow-700 p-3 rounded-xl transition-colors">
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                  </svg>
+                </div>
+              </CardContent>
+            </Card>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-5 rounded-2xl border-0 shadow-2xl bg-white" align="center" sideOffset={12}>
+            <div className="flex flex-col gap-4">
+              <h3 className="font-bold text-gray-800 text-center text-lg">어떤 일정인가요?</h3>
+              <div className="bg-gray-50 p-2 rounded-xl border border-gray-100">
+                <Calendar
+                  mode="range"
+                  selected={date}
+                  onSelect={handleSelectDate}
+                  modifiers={{ booked: exceptionRanges }}
+                  modifiersClassNames={{ booked: "bg-yellow-100 text-yellow-800 font-bold underline decoration-yellow-400 decoration-2 underline-offset-4" }}
+                  className="bg-transparent"
+                  locale={ko}
+                  numberOfMonths={1}
+                />
               </div>
-              <div className="bg-gray-100 text-gray-600 group-hover:bg-yellow-100 group-hover:text-yellow-700 p-3 rounded-xl transition-colors">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                </svg>
+              {selectedException && (
+                <div className="bg-yellow-50 text-yellow-800 p-3 rounded-xl text-sm font-bold border border-yellow-200 animate-in fade-in zoom-in duration-300 flex justify-between items-center">
+                  <span>📌 {selectedException.reason}</span>
+                  <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    onClick={() => handleDeleteException(selectedException.id)}
+                    className="h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg text-xs"
+                  >
+                    삭제
+                  </Button>
+                </div>
+              )}
+              <Input 
+                placeholder="사유 (예: 연차, 반차, 출장)" 
+                value={reason} 
+                onChange={e => setReason(e.target.value)} 
+                className="h-12 rounded-xl bg-gray-50 border-gray-200 text-center font-medium"
+              />
+              <Button onClick={handleException} className="w-full bg-[#FEE500] hover:bg-[#FEE500]/90 text-black rounded-xl h-12 font-bold mt-2 shadow-sm">
+                일정 등록 완료
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        {/* 미점검자 대리 점검 영역 */}
+        {pendingUsers.length > 0 && (
+          <Card className="border-0 shadow-md shadow-gray-200/50 rounded-2xl bg-white/80 backdrop-blur-md">
+            <CardHeader className="pb-3 pt-5 px-5">
+              <CardTitle className="text-sm font-bold text-gray-800 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                아직 퇴근을 안하신 분이 있나요?
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-5 pb-5 pt-0">
+              <p className="text-xs text-gray-500 mb-3 leading-relaxed">
+                먼저 퇴근하신 분들의 자리를 확인했다면, 대리 점검을 눌러주세요. 당사자에게 알림톡이 전송됩니다.
+              </p>
+              <div className="flex flex-col gap-2 max-h-48 overflow-y-auto pr-1">
+                {pendingUsers.map(u => (
+                  <div key={u.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100 hover:border-blue-100 hover:bg-blue-50 transition-colors">
+                    <span className="font-semibold text-gray-700 text-sm">{u.name}</span>
+                    <Button 
+                      onClick={() => handleProxyCheck(u.id, u.name)}
+                      size="sm" 
+                      variant="outline" 
+                      className="h-8 text-xs border-blue-200 text-blue-600 hover:bg-blue-100 hover:text-blue-700 rounded-lg"
+                    >
+                      대신 점검하기
+                    </Button>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-5 rounded-2xl border-0 shadow-2xl bg-white" align="center" sideOffset={12}>
-          <div className="flex flex-col gap-4">
-            <h3 className="font-bold text-gray-800 text-center text-lg">어떤 일정인가요?</h3>
-            <div className="bg-gray-50 p-2 rounded-xl border border-gray-100">
-              <Calendar
-                mode="range"
-                selected={date}
-                onSelect={handleSelectDate}
-                modifiers={{ booked: exceptionRanges }}
-                modifiersClassNames={{ booked: "bg-yellow-100 text-yellow-800 font-bold underline decoration-yellow-400 decoration-2 underline-offset-4" }}
-                className="bg-transparent"
-                locale={ko}
-                numberOfMonths={1}
-              />
-            </div>
-            {selectedException && (
-              <div className="bg-yellow-50 text-yellow-800 p-3 rounded-xl text-sm font-bold border border-yellow-200 animate-in fade-in zoom-in duration-300 flex justify-between items-center">
-                <span>📌 {selectedException.reason}</span>
-                <Button 
-                  size="sm" 
-                  variant="ghost" 
-                  onClick={() => handleDeleteException(selectedException.id)}
-                  className="h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg text-xs"
-                >
-                  삭제
-                </Button>
-              </div>
-            )}
-            <Input 
-              placeholder="사유 (예: 연차, 반차, 출장)" 
-              value={reason} 
-              onChange={e => setReason(e.target.value)} 
-              className="h-12 rounded-xl bg-gray-50 border-gray-200 text-center font-medium"
-            />
-            <Button onClick={handleException} className="w-full bg-[#FEE500] hover:bg-[#FEE500]/90 text-black rounded-xl h-12 font-bold mt-2 shadow-sm">
-              일정 등록 완료
-            </Button>
-          </div>
-        </PopoverContent>
-      </Popover>
-      
+        )}
+      </div>
     </div>
   )
 }

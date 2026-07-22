@@ -60,11 +60,18 @@ export async function POST(req: Request) {
 
   // 5. 유저별 정산
   const reportLines: string[] = []
+  const proxyStats: { name: string, count: number }[] = []
   
   for (const user of users) {
     // 유저의 완료일수 (평일만)
     const userChecks = (checks || []).filter(c => c.user_id === user.id)
     const completedWeekdays = userChecks.filter(c => !isWeekend(new Date(c.check_date))).length
+
+    // 대리 점검 받은 횟수 (자신이 직접 하지 않고 남이 해준 횟수)
+    const proxyCheckedCount = userChecks.filter(c => c.checked_by && c.checked_by !== user.id).length
+    if (proxyCheckedCount > 0) {
+      proxyStats.push({ name: user.name, count: proxyCheckedCount })
+    }
 
     // 유저의 부재/예외일수 (평일만)
     const userExcs = (exceptions || []).filter(e => e.user_id === user.id)
@@ -86,11 +93,17 @@ export async function POST(req: Request) {
     }
   }
 
+  // 대리 점검 랭킹 텍스트 생성
+  proxyStats.sort((a, b) => b.count - a.count)
+  const proxyText = proxyStats.length > 0 
+    ? `\n\n[🚨 대리 점검(점검 누락) 발생]\n` + proxyStats.map(p => `- ${p.name}: ${p.count}회`).join('\n')
+    : ''
+
   // 6. 리포트 메시지 생성
   const reportText = `[${monthStr} 보안점검 결산]
 총 평일: ${totalWeekdays}일
 
-${reportLines.join('\n')}
+${reportLines.join('\n')}${proxyText}
 
 (※ 주말 및 부재일은 제외된 결과입니다.)`
 

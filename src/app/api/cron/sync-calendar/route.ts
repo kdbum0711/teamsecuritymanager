@@ -76,7 +76,16 @@ export async function POST(req: Request) {
       return fullName.substring(1);
     }
 
-    // 6. 이벤트 파싱 및 예외 일정 등록
+    // 6. 기존 연동된 부재 일정 초기화 (오늘 이후 종료되는 캘린더 연동 일정 모두 삭제)
+    // 캘린더에서 일정이 삭제/취소되었을 때 시스템에도 반영하기 위함
+    const todayFmt = format(toZonedTime(new Date(), 'Asia/Seoul'), "yyyy-MM-dd")
+    await supabase
+      .from('exceptions')
+      .delete()
+      .like('reason', '[캘린더연동]%')
+      .gte('end_date', todayFmt)
+
+    // 7. 이벤트 파싱 및 예외 일정 새로 등록
     for (const event of events) {
       const summary = event.summary || ""
       const description = event.description || ""
@@ -115,7 +124,8 @@ export async function POST(req: Request) {
       const endFmt = format(endKst, "yyyy-MM-dd")
 
       for (const matchedUser of matchedUsers) {
-        // 중복 확인
+        // 이미 방금 삭제 후 재등록하는 것이므로 중복 체크를 할 필요는 없지만, 
+        // 캘린더 내에 중복된 일정이 있을 수 있으므로 안전하게 upsert 또는 중복 확인 후 insert
         const { data: existing } = await supabase
           .from('exceptions')
           .select('id')

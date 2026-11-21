@@ -154,7 +154,8 @@ export default function AdminClient({ currentUser }: { currentUser: any }) {
                 ⏰
               </PopoverTrigger>
               <PopoverContent className="w-[calc(100vw-2rem)] max-w-sm p-5 rounded-2xl mx-4" align="end">
-                <h3 className="font-bold mb-4 text-gray-800">알림 발송 시간 설정 (KST)</h3>
+                <h3 className="font-bold text-gray-800">알림 발송 시간 설정 (KST)</h3>
+                <p className="text-[11px] text-gray-400 mb-4 leading-relaxed">Vercel Cron이 발송하며, 요금제에 따라 설정 시각과 최대 1시간 차이가 날 수 있습니다.</p>
                 
                 <div className="mb-4">
                   <p className="text-xs font-bold text-gray-600 mb-2 flex justify-between items-center">

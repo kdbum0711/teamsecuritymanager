@@ -91,3 +91,11 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ success: true, managerSendCount })
 }
+
+// Vercel Cron 은 GET 으로 호출한다
+export async function GET(req: Request) {
+  return POST(req)
+}
+
+// 카카오 발송·캘린더 동기화가 기본 실행 제한(10초)을 넘길 수 있어 여유를 둔다
+export const maxDuration = 60

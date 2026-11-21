@@ -3,12 +3,12 @@ import { supabase } from "@/lib/supabase"
 import { google } from "googleapis"
 import { format, addDays, parseISO } from "date-fns"
 import { toZonedTime } from "date-fns-tz"
+import { hasValidCronSecret, hasManagerSession, unauthorizedResponse } from "@/lib/cron-auth"
 
 export async function POST(req: Request) {
-  // 1. 권한 체크 (Cron Secret 또는 Admin)
-  const authHeader = req.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    // 수동 동기화 지원을 위해 POST body에 admin token이 있는지 확인 (간단하게 생략하고 오픈해도 무방, 보안상 내부망 사용)
+  // 1. 보안: 스케줄러 토큰(CRON_SECRET) 또는 관리자/보안 담당자 로그인 세션 확인
+  if (!hasValidCronSecret(req) && !(await hasManagerSession())) {
+    return unauthorizedResponse()
   }
 
   const calendarId = process.env.GOOGLE_CALENDAR_ID

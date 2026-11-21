@@ -2,18 +2,17 @@ import { NextResponse } from "next/server"
 import { supabase } from "@/lib/supabase"
 import { isWeekend, format } from "date-fns"
 import { toZonedTime } from "date-fns-tz"
+import { hasValidCronSecret, isManuallyForced, unauthorizedResponse } from "@/lib/cron-auth"
 
 export async function POST(req: Request) {
-  // 1. 보안을 위해 API 키 확인
-  const authHeader = req.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    // 수동 발송을 위한 로컬 테스트 편의상 우선 통과시키려면 주석처리 (운영환경에선 필수)
-    // return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
+  // 1. 보안: 스케줄러 토큰(CRON_SECRET) 검증
+  if (!hasValidCronSecret(req)) {
+    return unauthorizedResponse()
   }
 
-  // 2. 주말 체크 (KST 기준)
+  // 2. 주말 체크 (KST 기준) — 관리자가 ?force=1 로 직접 실행한 경우에만 통과
   const today = toZonedTime(new Date(), 'Asia/Seoul')
-  if (isWeekend(today)) {
+  if (isWeekend(today) && !isManuallyForced(req)) {
     return NextResponse.json({ success: true, message: "Weekend skipped" })
   }
 

@@ -1,24 +1,13 @@
 import { NextResponse } from "next/server"
 import { supabase } from "@/lib/supabase"
 import { startOfMonth, endOfMonth, eachDayOfInterval, isWeekend, format, subMonths } from "date-fns"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { hasValidCronSecret, hasManagerSession, unauthorizedResponse } from "@/lib/cron-auth"
 
 export async function POST(req: Request) {
-  // 1. 보안을 위해 API 키 또는 인증 확인 (크론에서 호출 시 시크릿 토큰 검증, 수동 호출 시 세션 검증)
-  const authHeader = req.headers.get('authorization')
-  let isAuthorized = false;
-
-  if (authHeader === `Bearer ${process.env.CRON_SECRET}`) {
-    isAuthorized = true; // 스케줄러 인증
-  } else {
-    // 웹 수동 발송
-    const session = await getServerSession(authOptions)
-    const role = (session?.user as any)?.role
-    if (role === 'admin' || role === 'security') isAuthorized = true;
+  // 1. 보안: 스케줄러 토큰(CRON_SECRET) 또는 관리자/보안 담당자 로그인 세션 확인
+  if (!hasValidCronSecret(req) && !(await hasManagerSession())) {
+    return unauthorizedResponse()
   }
-
-  if (!isAuthorized) return NextResponse.json({ error: "Unauthorized" }, { status: 403 })
 
   // 2. 대상 월 계산 (기본값: 이전 달)
   const url = new URL(req.url)

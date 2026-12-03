@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { supabase } from "@/lib/supabase"
 import { startOfMonth, endOfMonth, eachDayOfInterval, isWeekend, format, subMonths } from "date-fns"
 import { hasValidCronSecret, hasManagerSession, unauthorizedResponse } from "@/lib/cron-auth"
+import { getAppUrl } from "@/lib/app-url"
 
 export async function POST(req: Request) {
   // 1. 보안: 스케줄러 토큰(CRON_SECRET) 또는 관리자/보안 담당자 로그인 세션 확인
@@ -131,8 +132,8 @@ ${reportLines.join('\n')}${proxyText}
           object_type: "text",
           text: reportText,
           link: {
-            web_url: process.env.NEXTAUTH_URL || "http://localhost:3000",
-            mobile_web_url: process.env.NEXTAUTH_URL || "http://localhost:3000"
+            web_url: getAppUrl(),
+            mobile_web_url: getAppUrl()
           },
           button_title: "대시보드 확인하기"
         })

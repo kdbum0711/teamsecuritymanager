@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase"
 import { isWeekend, format } from "date-fns"
 import { toZonedTime } from "date-fns-tz"
 import { hasValidCronSecret, isManuallyForced, unauthorizedResponse } from "@/lib/cron-auth"
+import { getAppUrl } from "@/lib/app-url"
 
 export async function POST(req: Request) {
   // 1. 보안: 스케줄러 토큰(CRON_SECRET) 검증
@@ -92,8 +93,8 @@ export async function POST(req: Request) {
             object_type: "text",
             text: `[팀 보안점검 알림]\n${user.name}님, 오늘(${format(today, "MM/dd")}) 보안점검을 아직 완료하지 않으셨습니다!\n\n하단의 버튼을 눌러 점검을 완료해주세요.`,
             link: {
-              web_url: process.env.NEXTAUTH_URL || "http://localhost:3000",
-              mobile_web_url: process.env.NEXTAUTH_URL || "http://localhost:3000"
+              web_url: getAppUrl(),
+              mobile_web_url: getAppUrl()
             },
             button_title: "보안점검 대시보드 바로가기"
           })

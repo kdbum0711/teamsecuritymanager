@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase"
 import { isWeekend, format } from "date-fns"
 import { toZonedTime } from "date-fns-tz"
 import { hasValidCronSecret, isManuallyForced, unauthorizedResponse } from "@/lib/cron-auth"
+import { getAppUrl } from "@/lib/app-url"
 
 export async function POST(req: Request) {
   // 1. 보안: 스케줄러 토큰(CRON_SECRET) 검증
@@ -78,8 +79,8 @@ export async function POST(req: Request) {
             object_type: "text",
             text: reportText,
             link: {
-              web_url: process.env.NEXTAUTH_URL || "http://localhost:3000",
-              mobile_web_url: process.env.NEXTAUTH_URL || "http://localhost:3000"
+              web_url: getAppUrl(),
+              mobile_web_url: getAppUrl()
             },
             button_title: "대시보드 바로가기"
           })

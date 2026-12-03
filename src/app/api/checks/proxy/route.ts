@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth"
 import { supabase } from "@/lib/supabase"
 import { format } from "date-fns"
 import { toZonedTime } from "date-fns-tz"
+import { getAppUrl } from "@/lib/app-url"
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions)
@@ -82,8 +83,8 @@ export async function POST(req: Request) {
               object_type: "text",
               text: `[팀 보안점검 알림]\n${currentUser.name}님이 ${targetUser.name}님의 보안점검을 대신 완료 처리했습니다.\n\n다음부터는 잊지 말고 직접 점검해 주세요!`,
               link: {
-                web_url: process.env.NEXTAUTH_URL || "http://localhost:3000",
-                mobile_web_url: process.env.NEXTAUTH_URL || "http://localhost:3000"
+                web_url: getAppUrl(),
+                mobile_web_url: getAppUrl()
               },
               button_title: "대시보드 바로가기"
             })
